@@ -55,6 +55,9 @@ coverage.xml
 *.mo
 *.pot
 
+# Sphinx documentation
+docs/_build/
+
 # Django stuff:
 *.log
 local_settings.py
@@ -106,6 +109,8 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+pyvenv.cfg
+correctipy/bin/
 
 # Spyder project settings
 .spyderproject

@@ -58,13 +58,13 @@ where $n$ is the number of resamples (NOTE: $n$ is *not* sample size), $n_{1}$ i
 
 ### k-fold cross-validation correction
 
-There is an alternate formulation of the random subsampling correction, devised in terms of the unbiased estimator $\rho$, discussed in [Corani et al. (2016)](https://link.springer.com/article/10.1007/s10994-017-5641-9) which we implement as `kfold_tttest` in `correctipy`:
+There is an alternate formulation of the random subsampling correction, devised in terms of the unbiased estimator $\rho$, discussed in [Corani et al. (2016)](https://link.springer.com/article/10.1007/s10994-017-5641-9) which we implement as `kfold_ttest` in `correctipy`:
 
 <p align="center">
   <img src="docs/images/kcv.svg" alt="Equation for k-fold cross-validation corrected test statistic"/>
 </p>
 
-where $n$ is the number of resamples and $\rho = \frac{1}{k}$ where $k$ is the number of folds in the $k$-fold cross-validation procedure. This formulation stems from the fact that Nadeau and Bengio (2003) proved there is no unbiased estimator, but it can be approximated with $\rho = \frac{1}{k}$.
+where $n$ is the number of resamples (i.e., the number of paired performance values, *not* the dataset sample size) and $\rho = \frac{1}{k}$ where $k$ is the number of folds in the $k$-fold cross-validation procedure. This formulation stems from the fact that Nadeau and Bengio (2003) proved there is no unbiased estimator, but it can be approximated with $\rho = \frac{1}{k}$.
 
 ### Repeated k-fold cross-validation correction
 
@@ -83,7 +83,9 @@ In the case of repeated $k$-fold cross-validation, take note of the column names
 1. `"model"` --- contains a label for each of the two models to compare
 2. `"values"` --- the numerical values of the performance metric (i.e., classification accuracy)
 3. `"k"` --- which fold the values correspond to
-4. `"r"` --- which repeat of the fold the values correspond to
+4. `"r"` --- which repeat of the $k$-fold procedure the values correspond to
+
+Each model should have one value for every combination of fold and repeat, so here we simulate 5-fold cross-validation repeated 3 times (15 values per model).
 
 ```python
 import numpy as np
@@ -92,10 +94,10 @@ import pandas as pd
 x = np.random.normal(0.6, 0.1, 30)
 y = np.random.normal(0.4, 0.1, 30)
 
-tmp = pd.DataFrame({'model':np.repeat([1, 2], 60), 
-                   'values':np.concatenate((np.random.normal(0.6, 0.1, 60), np.random.normal(0.4, 0.1, 60))),
-                   'k':[1, 1, 2, 2]*30,
-                   'r':[1, 2]*60
+tmp = pd.DataFrame({'model':np.repeat([1, 2], 15),
+                   'values':np.concatenate((np.random.normal(0.6, 0.1, 15), np.random.normal(0.4, 0.1, 15))),
+                   'k':np.tile(np.arange(1, 6), 6),
+                   'r':np.tile(np.repeat([1, 2, 3], 5), 2)
                   })
 ```
 
@@ -109,8 +111,8 @@ from correctipy import kfold_ttest
 from correctipy import repkfold_ttest
 
 rss = resampled_ttest(x, y, 30, 80, 20) # Random subsampling
-kcv = kfold_ttest(x, y, 100, 30) # k-fold cross-validation
-rkcv = repkfold_ttest(tmp, 80, 20, 2, 2) # Repeated k-fold cross-validation
+kcv = kfold_ttest(x, y, 30, 30) # k-fold cross-validation
+rkcv = repkfold_ttest(tmp, 80, 20, 5, 3) # Repeated k-fold cross-validation
 ```
 
 All the functions return a Pandas dataframe with two named columns: `"statistic"` (the $t$-statistic) and `"p_value"` (the associated $p$-value), meaning they can be easily integrated into complex machine pipelines. Here is an example for the `resampled_ttest` case:
@@ -126,5 +128,5 @@ By default, all three functions perform a **two-tailed** test (`tailed="two"`). 
 
 ```python
 resampled_ttest(x, y, 30, 80, 20, tailed="one", greater="x")
-repkfold_ttest(tmp, 80, 20, 2, 2, tailed="one", greater=1)
+repkfold_ttest(tmp, 80, 20, 5, 3, tailed="one", greater=1)
 ```
