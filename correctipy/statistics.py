@@ -63,10 +63,11 @@ def resampled_ttest(x, y, n=None, n1=None, n2=None, tailed="two", greater=None):
     else:
         d = y - x
 
-    if np.sum(d) == 0:
+    if np.nansum(d) == 0:
         return pd.DataFrame({"statistic": [0], "p_value": [1]})
 
-    statistic = np.mean(d) / np.sqrt(np.var(d, ddof=1) * (1/n + n2/n1))  # Calculate t-statistic
+    # Missing values are ignored, matching correctR's na.rm = TRUE
+    statistic = np.nanmean(d) / np.sqrt(np.nanvar(d, ddof=1) * (1/n + n2/n1))  # Calculate t-statistic
     p_value = _p_value(statistic, n - 1, tailed)
 
     stat_df = pd.DataFrame({"statistic": [statistic], "p_value": [p_value]})
@@ -80,7 +81,7 @@ def kfold_ttest(x, y, n, k, tailed="two", greater=None):
     Args:
         x (array): vector of values for model A
         y (array): vector of values for model B
-        n (int): number of resamples
+        n (int): number of resampled results, i.e., the number of paired values in x and y (usually len(x)). This is not the dataset sample size
         k (int): number of folds used in k-fold
         tailed (str): whether to perform a 'two'-tailed or 'one'-tailed test. Defaults to 'two'
         greater (str): which of 'x' or 'y' is greater for the one-tailed test if tailed='one'. Defaults to None
@@ -112,10 +113,11 @@ def kfold_ttest(x, y, n, k, tailed="two", greater=None):
     else:
         d = y - x
 
-    if np.sum(d) == 0:
+    if np.nansum(d) == 0:
         return pd.DataFrame({"statistic": [0], "p_value": [1]})
 
-    statistic = np.mean(d) / np.sqrt(np.var(d, ddof=1) * ((1/n + (1/k)) / (1 - 1/k)))  # Calculate t-statistic
+    # Missing values are ignored, matching correctR's na.rm = TRUE
+    statistic = np.nanmean(d) / np.sqrt(np.nanvar(d, ddof=1) * (1/n + (1/k) / (1 - 1/k)))  # Calculate t-statistic
     p_value = _p_value(statistic, n - 1, tailed)
 
     stat_df = pd.DataFrame({"statistic": [statistic], "p_value": [p_value]})
@@ -131,12 +133,16 @@ def repkfold_ttest(data, n1, n2, k, r, tailed="two", greater=None):
         n1 (int): train set size
         n2 (int): test set size
         k (int): number of folds used in k-fold
-        r (int): number of repeats per fold
+        r (int): number of repeats of the k-fold procedure
         tailed (str): whether to perform a 'two'-tailed or 'one'-tailed test. Defaults to 'two'
         greater: which label in the 'model' column is greater for the one-tailed test if tailed='one'. Defaults to None
 
     Returns:
         dataframe: Pandas dataframe containing the test statistic and the p-value.
+
+    Values are paired across the two models within each combination of 'k' and 'r'. For the
+    two-tailed test, differences are taken as the first minus the second model label in sorted
+    order (category order for categoricals), so the result does not depend on the row order of data.
     """
 
     # Arg checks
@@ -159,29 +165,38 @@ def repkfold_ttest(data, n1, n2, k, r, tailed="two", greater=None):
         raise ValueError("greater must correspond to a value in the 'model' column of data.")
 
     # Calculations
+
+    # Fix the direction of the differences once for the whole dataset so that
+    # results do not depend on the row order of data
+    if tailed == "two":
+        first, second = data['model'].drop_duplicates().sort_values().tolist()
+    else:
+        first = greater
+        second = [m for m in data['model'].unique() if m != greater][0]
+
+    # Pair values within each fold-repeat combination present in the data
     d = []
 
-    for i in range(1, k + 1):
-        for j in range(1, r + 1):
-            cell = data[(data['k'] == i) & (data['r'] == j)]
-            models = cell['model'].unique()  # Order of appearance, matching R's unique()
+    for kk, rr in data[['k', 'r']].drop_duplicates().itertuples(index=False):
+        cell = data[(data['k'] == kk) & (data['r'] == rr)]
+        a = cell.loc[cell['model'] == first, 'values'].to_numpy()
+        b = cell.loc[cell['model'] == second, 'values'].to_numpy()
 
-            if tailed == "two":
-                first, second = models[0], models[1]
-            else:
-                first = greater
-                second = models[models != greater][0]
+        if len(a) != len(b):
+            raise ValueError(
+                "Both models should have the same number of values for each combination of 'k' and 'r'. "
+                f"Found {len(a)} and {len(b)} values for k = {kk}, r = {rr}."
+            )
 
-            a = cell[cell['model'] == first]['values'].to_numpy()
-            b = cell[cell['model'] == second]['values'].to_numpy()
-            d.extend((a - b).tolist())
+        d.extend((a - b).tolist())
 
-    d = np.asarray(d)
+    d = np.asarray(d, dtype=float)
 
-    if np.sum(d) == 0:
+    if np.nansum(d) == 0:
         return pd.DataFrame({"statistic": [0], "p_value": [1]})
 
-    statistic = np.mean(d) / np.sqrt(np.var(d, ddof=1) * ((1/(k * r)) + (n2/n1)))  # Calculate t-statistic
+    # Missing values are ignored, matching correctR's na.rm = TRUE
+    statistic = np.nanmean(d) / np.sqrt(np.nanvar(d, ddof=1) * ((1/(k * r)) + (n2/n1)))  # Calculate t-statistic
     p_value = _p_value(statistic, (k * r) - 1, tailed)
 
     stat_df = pd.DataFrame({"statistic": [statistic], "p_value": [p_value]})

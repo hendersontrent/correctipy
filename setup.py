@@ -6,11 +6,12 @@ with open('README.md') as file:
 install_requires = [
         'numpy>=1.19.0',
         'pandas>=1.1.0',
-        'scipy==1.5.0',
+        'scipy>=1.5.0',
 ]
 
 testing_extras = [
-    'pytest==5.4.2',
+    'pytest>=6.2.0',
+    'pytest-cov>=3.0',
 ]
 
 docs_extras = [
@@ -21,7 +22,7 @@ docs_extras = [
 setup(
     name='correctipy',
     packages=find_packages(),
-    version='0.2.0',
+    version='0.2.1',
     description='Corrected test statistics for comparing machine learning models on correlated samples',
     author='Trent Henderson',
     author_email='then6675@uni.sydney.edu.au',

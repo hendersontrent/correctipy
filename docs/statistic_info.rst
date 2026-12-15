@@ -1,5 +1,5 @@
 Test statistic mathematics
-==========
+==========================
 
 Often in machine learning, we want to compare the performance of
 different models to determine if one statistically outperforms another.
@@ -30,7 +30,7 @@ correctipy is a lightweight package that implements a small number of corrected 
 These corrections were all originally proposed by Nadeau and Bengio (2003) with additional representations in `Bouckaert and Frank (2004) <https://link.springer.com/chapter/10.1007/978-3-540-24775-3_3>`_.
 
 Random subsampling correction
-------------
+-----------------------------
 
 In random subsampling, the standard t-test inflates Type I error when used in conjunction with random subsampling due to an underestimation of the variance, as found by Dietterich (1998). Nadeau and Bengio (2003) proposed a solution (which we implement as :func:`correctipy.resampled_ttest` in correctipy) in the form of:
 
@@ -41,18 +41,18 @@ In random subsampling, the standard t-test inflates Type I error when used in co
 where ``n`` is the number of resamples (NOTE: ``n`` is not sample size), ``n_{1}`` is the number of samples in the training data, and :math:`n_{2}` is the number of samples in the test data. ``sigma^{2}`` is the variance estimate used in the standard paired t-test.
 
 k-fold cross-validation correction
-------------
+----------------------------------
 
-There is an alternate formulation of the random subsampling correction, devised in terms of the unbiased estimator ``rho``, discussed in `Corani et al. (2016) <https://link.springer.com/article/10.1007/s10994-017-5641-9>`_ which we implement as :func:`correctipy.kfold_tttest` in correctipy:
+There is an alternate formulation of the random subsampling correction, devised in terms of the unbiased estimator ``rho``, discussed in `Corani et al. (2016) <https://link.springer.com/article/10.1007/s10994-017-5641-9>`_ which we implement as :func:`correctipy.kfold_ttest` in correctipy:
 
 .. image:: images/kcv.svg
    :alt: Equation for k-fold cross-validation corrected test statistic
    :align: center
 
-where ``n`` is the number of resamples and ``rho = 1/k`` where ``k`` is the number of folds in the k-fold cross-validation procedure. This formulation stems from the fact that Nadeau and Bengio (2003) proved there is no unbiased estimator, but it can be approximated with ``rho = 1/k``.
+where ``n`` is the number of resamples (i.e., the number of paired performance values, not the dataset sample size) and ``rho = 1/k`` where ``k`` is the number of folds in the k-fold cross-validation procedure. This formulation stems from the fact that Nadeau and Bengio (2003) proved there is no unbiased estimator, but it can be approximated with ``rho = 1/k``.
 
 Repeated k-fold cross-validation correction
-------------
+-------------------------------------------
 
 Repeated k-fold cross-validation is more complex than the previous case(s) as we now have r repeats for every fold k. Bouckaert and Frank (2004) present a nice representation of the corrected test for this case which we implement as :func:`correctipy.repkfold_ttest` in correctipy:
 
